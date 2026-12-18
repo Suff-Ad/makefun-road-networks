@@ -18,14 +18,14 @@ _ctx.parse_constant = float
 _ctx.memo = {}
 _ctx.strict = True
 _scan = make_scanner(_ctx)
-_TR = {32: ",", 10: ",", 9: ",", 13: ","}
+_TR = {32: ",", 10: ","}
 _INF = 1 << 62
 
 
 def parse(data):
     try:
-        s = data.decode().translate(_TR).strip(",")
-        return _scan("[" + s + "]", 0)[0]
+        s = data.decode("ascii").translate(_TR)
+        return _scan("[" + s + "0]", 0)[0]
     except Exception:
         return list(map(int, data.split()))
 
@@ -50,8 +50,8 @@ def run_heap(n, adj, hubs):
         cnt += 1
         tot += d
         for e in adj[u]:
-            nd = d + (e & 1048575)
             vv = e >> 20
+            nd = d + (e & 1048575)
             if nd < dist[vv]:
                 dist[vv] = nd
                 push(heap, (nd << 13) | vv)
@@ -66,6 +66,7 @@ def run_dial_sparse(n, adj, hubs):
     bheap = [0]
     push = heappush
     pop = heappop
+    bget = buckets.get
     cnt = 0
     tot = 0
     while bheap:
@@ -74,7 +75,8 @@ def run_dial_sparse(n, adj, hubs):
         if b is None:
             continue
         i = 0
-        while i < len(b):
+        nb_ = len(b)
+        while i < nb_:
             u = b[i]
             i += 1
             if dist[u] != d:
@@ -82,14 +84,15 @@ def run_dial_sparse(n, adj, hubs):
             cnt += 1
             tot += d
             for e in adj[u]:
-                nd = d + (e & 1048575)
                 vv = e >> 20
+                nd = d + (e & 1048575)
                 if nd < dist[vv]:
                     dist[vv] = nd
                     if nd == d:
                         b.append(vv)
+                        nb_ += 1
                     else:
-                        nb = buckets.get(nd)
+                        nb = bget(nd)
                         if nb is None:
                             buckets[nd] = [vv]
                             push(bheap, nd)
@@ -151,18 +154,21 @@ def solve_map(a, p):
     p += 3
     hubs = a[p:p + s]
     p += s
-    if m >= 3 * n * n and n <= 400:
+    if s == n:
+        return n, 0, p + 3 * m
+    if m == 0:
+        return s, 0, p
+    if m >= 2 * n * n and n <= 400:
         cnt, tot = run_matrix(n, a, p, m, hubs)
         return cnt, tot, p + 3 * m
     adj = [[] for _ in range(n)]
     wmax = 0
-    if m:
-        it = iter(a[p:p + 3 * m])
-        for uu, vv, ww in zip(it, it, it):
-            adj[uu].append((vv << 20) | ww)
-            if ww > wmax:
-                wmax = ww
-        p += 3 * m
+    it = iter(a[p:p + 3 * m])
+    for uu, vv, ww in zip(it, it, it):
+        adj[uu].append((vv << 20) | ww)
+        if ww > wmax:
+            wmax = ww
+    p += 3 * m
     if wmax == 0:
         cnt, tot = run_zero(n, adj, hubs)
     elif wmax <= 192:
@@ -173,6 +179,8 @@ def solve_map(a, p):
 
 
 def solve_bytes(data):
+    if not data:
+        return ""
     a = parse(data)
     if not a:
         return ""
@@ -193,11 +201,13 @@ def main():
         with open(argv[2], "w") as f:
             f.write(solve_bytes(data))
         return
-    names = [x for x in os.listdir("/input") if x.endswith(".in")]
+    indir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+    outdir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    names = [x for x in os.listdir(indir) if x.endswith(".in")]
     for name in sorted(names):
-        with open("/input/" + name, "rb") as f:
+        with open(indir + "/" + name, "rb") as f:
             data = f.read()
-        with open("/output/" + name[:-3] + ".out", "w") as f:
+        with open(outdir + "/" + name[:-3] + ".out", "w") as f:
             f.write(solve_bytes(data))
 
 
