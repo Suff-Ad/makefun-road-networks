@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: ISC
 import sys
 import os
+import gc
 from _heapq import heappush, heappop, heapify
 from _json import make_scanner
 
@@ -194,6 +195,7 @@ def solve_bytes(data):
 
 
 def main():
+    gc.disable()
     argv = sys.argv
     if len(argv) > 2:
         with open(argv[1], "rb") as f:
